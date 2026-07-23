@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dark Flip Clock | 暗黑翻頁鐘</title>
+
+  <!-- PWA Metadata & iOS Support -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#09090b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='%2309090b'><rect width='512' height='512' rx='100' fill='%2318181b'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%23e4e4e7' font-family='sans-serif' font-weight='bold' font-size='220'>12</text></svg>">
+
+  <!-- Service Worker Safe Registration Script -->
+  <script>
+    if ('serviceWorker' in navigator && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('PWA SW registered:', reg.scope))
+          .catch(err => console.warn('PWA SW registration bypassed:', err));
+      });
+    }
+  </script>
+
+  <!-- External CDN Libraries -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            theme: {
+              card: 'var(--bg-card)',
+              cardTop: 'var(--bg-card-top)',
+              cardBottom: 'var(--bg-card-bottom)',
+              cardText: 'var(--text-card)',
+              glow: 'var(--glow-color)',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Dark Theme Presets */
+    .theme-slate {
+      --bg-main: #09090b;
+      --bg-card: #18181b;
+      --bg-card-top: #27272a;
+      --bg-card-bottom: #18181b;
+      --text-card: #f4f4f5;
+      --border-card: #3f3f46;
+      --glow-color: rgba(59, 130, 246, 0.15);
+    }
+    .theme-oled {
+      --bg-main: #000000;
+      --bg-card: #0d0d0d;
+      --bg-card-top: #141414;
+      --bg-card-bottom: #090909;
+      --text-card: #ffffff;
+      --border-card: #222222;
+      --glow-color: rgba(255, 255, 255, 0.08);
+    }
+    .theme-cyber {
+      --bg-main: #030712;
+      --bg-card: #0b1329;
+      --bg-card-top: #111d3d;
+      --bg-card-bottom: #080f21;
+      --text-card: #38bdf8;
+      --border-card: #1e3a8a;
+      --glow-color: rgba(56, 189, 248, 0.25);
+    }
+    .theme-amber {
+      --bg-main: #0c0a09;
+      --bg-card: #1c1917;
+      --bg-card-top: #292524;
+      --bg-card-bottom: #181514;
+      --text-card: #fbbf24;
+      --border-card: #44403c;
+      --glow-color: rgba(251, 191, 36, 0.2);
+    }
+    .theme-emerald {
+      --bg-main: #022c22;
+      --bg-card: #064e3b;
+      --bg-card-top: #047857;
+      --bg-card-bottom: #065f46;
+      --text-card: #34d399;
+      --border-card: #059669;
+      --glow-color: rgba(52, 211, 153, 0.25);
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Flip Card 3D Container */
+    .flip-card-unit {
+      position: relative;
+      display: inline-block;
+      perspective: 1000px;
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.8), 0 0 20px var(--glow-color);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    .flip-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+    }
+
+    .card-top, .card-bottom, .flap-leaf-front, .flap-leaf-back {
+      position: absolute;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 50%;
+      overflow: hidden;
+      background: var(--bg-card-top);
+      color: var(--text-card);
+      text-align: center;
+      box-sizing: border-box;
+    }
+
+    .card-top, .flap-leaf-back {
+      top: 0;
+      border-top-left-radius: 0.75rem;
+      border-top-right-radius: 0.75rem;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.6);
+      background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card) 100%);
+    }
+
+    .card-bottom, .flap-leaf-front {
+      bottom: 0;
+      border-bottom-left-radius: 0.75rem;
+      border-bottom-right-radius: 0.75rem;
+      background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-card-bottom) 100%);
+    }
+
+    .card-top span, .flap-leaf-back span {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      line-height: 100%;
+      height: 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-bottom span, .flap-leaf-front span {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      line-height: 100%;
+      height: 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .flip-card-unit::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 15;
+      box-shadow: 0 1px 2px rgba(255, 255, 255, 0.05);
+    }
+
+    /* Upward Split Flap Animation Physics (向上翻) */
+    .flap-leaf {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 100%;
+      height: 50%;
+      perspective: 1000px;
+      transform-style: preserve-3d;
+      transform-origin: top center;
+      z-index: 10;
+    }
+
+    .flap-leaf-front, .flap-leaf-back {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      box-sizing: border-box;
+    }
+
+    .flap-leaf-front {
+      border-bottom-left-radius: 0.75rem;
+      border-bottom-right-radius: 0.75rem;
+      background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-card-bottom) 100%);
+      color: var(--text-card);
+    }
+
+    .flap-leaf-back {
+      border-top-left-radius: 0.75rem;
+      border-top-right-radius: 0.75rem;
+      background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card) 100%);
+      color: var(--text-card);
+      transform: rotateX(180deg);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.6);
+    }
+
+    .flap-leaf-front span {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      line-height: 100%;
+      height: 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .flap-leaf-back span {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      line-height: 100%;
+      height: 200%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .animate-flip-up {
+      animation: flipUp 0.42s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes flipUp {
+      0% { transform: rotateX(0deg); }
+      100% { transform: rotateX(180deg); }
+    }
+
+    .colon-pulse {
+      animation: blinkColon 1s infinite steps(1);
+    }
+
+    @keyframes blinkColon {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .glass-panel {
+      background: rgba(24, 24, 27, 0.7);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .zen-mode #topBar,
+    .zen-mode #bottomBar,
+    .zen-mode #dateDisplayContainer,
+    .zen-mode #actionControls {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+  </style>
+</head>
+
+<body id="appBody" class="theme-slate min-h-screen flex flex-col justify-between items-center p-2 sm:p-4 md:p-6 transition-colors duration-500 selection:bg-blue-600 selection:text-white">
+
+  <!-- Header Top Bar -->
+  <header id="topBar" class="w-full max-w-5xl flex justify-between items-center glass-panel px-3 py-1.5 rounded-xl transition-all duration-300 z-30">
+    <div class="flex items-center gap-2">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+        <i class="fa-solid font-mono text-xs font-bold">F</i>
+      </div>
+      <div>
+        <h1 class="text-[11px] sm:text-xs font-bold tracking-wide text-zinc-100" id="appTitle">FLIP CLOCK</h1>
+        <p class="text-[9px] text-zinc-400 font-medium tracking-wider uppercase hidden sm:block" id="appSubtitle">Dark Mode Clock</p>
+      </div>
+    </div>
+
+    <nav class="flex items-center bg-zinc-900/80 p-0.5 rounded-lg border border-zinc-800 gap-0.5">
+      <button id="tabClock" onclick="switchMode('clock')" class="px-2.5 py-1 text-[11px] sm:text-xs font-medium transition-all text-white bg-zinc-800 shadow-sm flex items-center gap-1 rounded-md">
+        <i class="fa-regular fa-clock text-[10px]"></i>
+        <span data-i18n="clock">Clock</span>
+      </button>
+      <button id="tabTimer" onclick="switchMode('timer')" class="px-2.5 py-1 text-[11px] sm:text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200 flex items-center gap-1 rounded-md">
+        <i class="fa-solid fa-hourglass-half text-[10px]"></i>
+        <span data-i18n="timer">Timer</span>
+      </button>
+      <button id="tabStopwatch" onclick="switchMode('stopwatch')" class="px-2.5 py-1 text-[11px] sm:text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200 flex items-center gap-1 rounded-md">
+        <i class="fa-solid fa-stopwatch text-[10px]"></i>
+        <span data-i18n="stopwatch">Stopwatch</span>
+      </button>
+    </nav>
+
+    <div class="flex items-center gap-1.5">
+      <button id="langToggleBtn" onclick="toggleLanguage()" class="px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/60 text-zinc-200 flex items-center gap-1 transition-all active:scale-95">
+        <i class="fa-solid fa-globe text-blue-400 text-[10px]"></i>
+        <span id="langLabel">繁體中文</span>
+      </button>
+      <button onclick="toggleSettingsModal()" class="w-7 h-7 flex items-center justify-center rounded-lg bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/60 text-zinc-300 text-xs transition-all active:scale-95" title="Settings">
+        <i class="fa-solid fa-sliders"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Central Display Area (3/4 Screen Height Ratio) -->
+  <main class="w-full max-w-[95vw] my-auto flex flex-col items-center justify-center py-2 sm:py-4">
+    
+    <div id="dateDisplayContainer" class="flex items-center justify-center flex-wrap gap-2 sm:gap-3 mb-3 sm:mb-6 text-zinc-400 font-medium tracking-wider text-base sm:text-2xl md:text-3xl lg:text-4xl">
+      <span id="dayOfWeek" class="text-blue-400 font-semibold uppercase tracking-widest">WEDNESDAY</span>
+      <span class="w-2 h-2 rounded-full bg-zinc-700"></span>
+      <span id="fullDate" class="text-zinc-200 font-semibold tracking-normal sm:tracking-wider">JULY 22, 2026</span>
+      <span id="ampmBadge" class="hidden ml-2 px-2.5 py-0.5 text-xs sm:text-base font-bold rounded-lg bg-zinc-800 text-blue-400 border border-zinc-700">AM</span>
+    </div>
+
+    <!-- Scaled Upward Flip Clock Cards -->
+    <div class="flex items-center justify-center gap-1 sm:gap-2 md:gap-4 lg:gap-5 xl:gap-6 w-full px-1">
+      
+      <!-- HOURS -->
+      <div class="flex gap-1 sm:gap-2 md:gap-3">
+        <div id="unit-h1" class="flip-card-unit w-11 h-20 sm:w-20 sm:h-32 md:w-32 md:h-48 lg:w-44 lg:h-64 xl:w-56 xl:h-80 2xl:w-64 2xl:h-92 text-3xl sm:text-5xl md:text-7xl lg:text-[110px] xl:text-[145px] 2xl:text-[170px]">
+          <div class="flip-card">
+            <div class="card-top"><span>0</span></div>
+            <div class="card-bottom"><span>0</span></div>
+          </div>
+        </div>
+        <div id="unit-h2" class="flip-card-unit w-11 h-20 sm:w-20 sm:h-32 md:w-32 md:h-48 lg:w-44 lg:h-64 xl:w-56 xl:h-80 2xl:w-64 2xl:h-92 text-3xl sm:text-5xl md:text-7xl lg:text-[110px] xl:text-[145px] 2xl:text-[170px]">
+          <div class="flip-card">
+            <div class="card-top"><span>0</span></div>
+            <div class="card-bottom"><span>0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLON 1 -->
+      <div class="flex flex-col justify-center gap-2 sm:gap-4 md:gap-6 lg:gap-8 colon-pulse py-2">
+        <div class="w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 md:w-3.5 md:h-3.5 lg:w-5 lg:h-5 xl:w-6 xl:h-6 rounded-full bg-zinc-400/80 shadow-md"></div>
+        <div class="w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 md:w-3.5 md:h-3.5 lg:w-5 lg:h-5 xl:w-6 xl:h-6 rounded-full bg-zinc-400/80 shadow-md"></div>
+      </div>
+
+      <!-- MINUTES -->
+      <div class="flex gap-1 sm:gap-2 md:gap-3">
+        <div id="unit-m1" class="flip-card-unit w-11 h-20 sm:w-20 sm:h-32 md:w-32 md:h-48 lg:w-44 lg:h-64 xl:w-56 xl:h-80 2xl:w-64 2xl:h-92 text-3xl sm:text-5xl md:text-7xl lg:text-[110px] xl:text-[145px] 2xl:text-[170px]">
+          <div class="flip-card">
+            <div class="card-top"><span>0</span></div>
+            <div class="card-bottom"><span>0</span></div>
+          </div>
+        </div>
+        <div id="unit-m2" class="flip-card-unit w-11 h-20 sm:w-20 sm:h-32 md:w-32 md:h-48 lg:w-44 lg:h-64 xl:w-56 xl:h-80 2xl:w-64 2xl:h-92 text-3xl sm:text-5xl md:text-7xl lg:text-[110px] xl:text-[145px] 2xl:text-[170px]">
+          <div class="flip-card">
+            <div class="card-top"><span>0</span></div>
+            <div class="card-bottom"><span>0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLON 2 -->
+      <div id="secondsColon" class="flex flex-col justify-center gap-2 sm:gap-4 md:gap-6 lg:gap-8 colon-pulse py-2">
+        <div class="w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 md:w-3.5 md:h-3.5 lg:w-5 lg:h-5 xl:w-6 xl:h-6 rounded-full bg-zinc-400/80 shadow-md"></div>
+        <div class="w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 md:w-3.5 md:h-3.5 lg:w-5 lg:h-5 xl:w-6 xl:h-6 rounded-full bg-zinc-400/80 shadow-md"></div>
+      </div>
+
+      <!-- SECONDS -->
+      <div id="secondsGroup" class="flex gap-1 sm:gap-2 md:gap-3">
+        <div id="unit-s1" class="flip-card-unit w-11 h-20 sm:w-20 sm:h-32 md:w-32 md:h-48 lg:w-44 lg:h-64 xl:w-56 xl:h-80 2xl:w-64 2xl:h-92 text-3xl sm:text-5xl md:text-7xl lg:text-[110px] xl:text-[145px] 2xl:text-[170px]">
+          <div class="flip-card">
+            <div class="card-top"><span>0</span></div>
+            <div class="card-bottom"><span>0</span></div>
+          </div>
+        </div>
+        <div id="unit-s2" class="flip-card-unit w-11 h-20 sm:w-20 sm:h-32 md:w-32 md:h-48 lg:w-44 lg:h-64 xl:w-56 xl:h-80 2xl:w-64 2xl:h-92 text-3xl sm:text-5xl md:text-7xl lg:text-[110px] xl:text-[145px] 2xl:text-[170px]">
+          <div class="flip-card">
+            <div class="card-top"><span>0</span></div>
+            <div class="card-bottom"><span>0</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Timer & Stopwatch Action Controls -->
+    <div id="actionControls" class="hidden mt-6 flex items-center gap-3 bg-zinc-900/90 px-6 py-3 rounded-2xl border border-zinc-800 shadow-2xl flex-wrap justify-center">
+      <button id="btnPrimaryAction" onclick="handlePrimaryAction()" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-600/30 active:scale-95 flex items-center gap-2">
+        <i id="primaryIcon" class="fa-solid fa-play"></i>
+        <span id="primaryText" data-i18n="start">Start</span>
+      </button>
+
+      <button id="btnSecondaryAction" onclick="handleSecondaryAction()" class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium rounded-xl transition-all border border-zinc-700 active:scale-95 flex items-center gap-2">
+        <i id="secondaryIcon" class="fa-solid fa-rotate-left"></i>
+        <span id="secondaryText" data-i18n="reset">Reset</span>
+      </button>
+
+      <div id="timerPresets" class="flex items-center gap-1.5 ml-2 border-l border-zinc-800 pl-3">
+        <button onclick="addTimerMinutes(1)" class="px-3 py-1.5 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg border border-zinc-700 transition-all">+1m</button>
+        <button onclick="addTimerMinutes(5)" class="px-3 py-1.5 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg border border-zinc-700 transition-all">+5m</button>
+        <button onclick="addTimerMinutes(10)" class="px-3 py-1.5 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg border border-zinc-700 transition-all">+10m</button>
+        <button onclick="openSetTimerModal()" class="px-3 py-1.5 text-xs font-semibold bg-blue-900/50 hover:bg-blue-800/60 text-blue-300 rounded-lg border border-blue-700/50 transition-all">
+          <i class="fa-solid fa-pen-to-square mr-1"></i><span data-i18n="setTime">Set</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Stopwatch Lap Records -->
+    <div id="stopwatchLaps" class="hidden w-full max-w-md mt-4 max-h-36 overflow-y-auto glass-panel p-3 rounded-xl">
+      <h3 class="text-xs font-bold text-zinc-400 mb-2 uppercase tracking-wider flex justify-between">
+        <span data-i18n="laps">Laps Recorded</span>
+        <button onclick="clearLaps()" class="text-zinc-500 hover:text-red-400"><i class="fa-solid fa-trash-can"></i></button>
+      </h3>
+      <div id="lapsContainer" class="space-y-1 text-xs font-mono"></div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Control Bar -->
+  <footer id="bottomBar" class="w-full max-w-3xl flex items-center justify-between glass-panel px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl transition-all duration-300 z-30 flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <button id="btnFormatToggle" onclick="toggleFormat()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition-all active:scale-95 flex items-center gap-1.5">
+        <i class="fa-solid fa-sliders text-blue-400"></i>
+        <span id="formatLabel">24H</span>
+      </button>
+
+      <button id="btnSecondsToggle" onclick="toggleSeconds()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition-all active:scale-95 flex items-center gap-1.5">
+        <i class="fa-regular fa-eye text-emerald-400"></i>
+        <span data-i18n="seconds">Seconds</span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnSoundToggle" onclick="toggleFlipSound()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition-all active:scale-95 flex items-center gap-1.5">
+        <i id="soundIcon" class="fa-solid fa-volume-high text-amber-400"></i>
+        <span id="soundLabel" data-i18n="flipSoundOn">Flip Sound</span>
+      </button>
+
+      <button onclick="toggleZenMode()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition-all active:scale-95 flex items-center gap-1.5" title="Zen Focus Mode">
+        <i class="fa-solid fa-expand text-indigo-400"></i>
+        <span class="hidden sm:inline" data-i18n="zenMode">Zen</span>
+      </button>
+
+      <button onclick="toggleFullscreen()" class="w-9 h-9 flex items-center justify-center rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 transition-all active:scale-95" title="Toggle Fullscreen">
+        <i id="fullscreenIcon" class="fa-solid fa-maximize"></i>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Modals (Settings, Timer Input, Alarm) -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
+      <button onclick="toggleSettingsModal()" class="absolute top-4 right-4 text-zinc-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+      <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+        <i class="fa-solid fa-palette text-blue-500"></i>
+        <span data-i18n="settingsTitle">Settings & Themes</span>
+      </h2>
+
+      <div class="space-y-4">
+        <div>
+          <label class="text-xs font-semibold text-zinc-400 uppercase tracking-wider block mb-2" data-i18n="selectTheme">Dark Theme Preset</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="setTheme('slate')" class="p-3 rounded-xl border border-zinc-700 bg-zinc-950 hover:border-blue-500 flex items-center gap-2 text-xs font-medium text-left text-zinc-200">
+              <span class="w-4 h-4 rounded-full bg-blue-500 inline-block"></span> Standard Slate
+            </button>
+            <button onclick="setTheme('oled')" class="p-3 rounded-xl border border-zinc-700 bg-black hover:border-white flex items-center gap-2 text-xs font-medium text-left text-zinc-200">
+              <span class="w-4 h-4 rounded-full bg-white inline-block"></span> Pure OLED
+            </button>
+            <button onclick="setTheme('cyber')" class="p-3 rounded-xl border border-zinc-700 bg-slate-950 hover:border-sky-400 flex items-center gap-2 text-xs font-medium text-left text-zinc-200">
+              <span class="w-4 h-4 rounded-full bg-sky-400 inline-block"></span> Cyber Cyan
+            </button>
+            <button onclick="setTheme('amber')" class="p-3 rounded-xl border border-zinc-700 bg-stone-950 hover:border-amber-500 flex items-center gap-2 text-xs font-medium text-left text-zinc-200">
+              <span class="w-4 h-4 rounded-full bg-amber-500 inline-block"></span> Amber Glow
+            </button>
+            <button onclick="setTheme('emerald')" class="p-3 rounded-xl border border-zinc-700 bg-emerald-950 hover:border-emerald-400 flex items-center gap-2 text-xs font-medium text-left text-zinc-200">
+              <span class="w-4 h-4 rounded-full bg-emerald-400 inline-block"></span> Emerald Dark
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-zinc-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider" data-i18n="flipSound">Mechanical Flip Sound</span>
+            <button onclick="toggleFlipSound()" id="settingFlipBtn" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-600 text-white">
+              <span id="settingFlipLabel" data-i18n="enabled">ON</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider" data-i18n="alarmSound">Timer Alarm Bell</span>
+            <button onclick="toggleAlarmSound()" id="settingAlarmBtn" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-600 text-white">
+              <span id="settingAlarmLabel" data-i18n="enabled">ON</span>
+            </button>
+          </div>
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs font-semibold text-zinc-400 uppercase tracking-wider" data-i18n="soundVolume">Audio Volume</label>
+              <span id="volumeVal" class="text-xs font-mono text-blue-400">50%</span>
+            </div>
+            <input type="range" id="volumeSlider" min="0" max="100" value="50" oninput="updateVolume(this.value)" class="w-full accent-blue-500 bg-zinc-800 h-1.5 rounded-lg">
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button onclick="toggleSettingsModal()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl">
+          <span data-i18n="close">Done</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="timerModal" class="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl relative">
+      <button onclick="closeSetTimerModal()" class="absolute top-4 right-4 text-zinc-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+      <h2 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+        <i class="fa-solid fa-hourglass-half text-blue-500"></i>
+        <span data-i18n="setTimerTitle">Set Countdown Time</span>
+      </h2>
+
+      <div class="flex items-center justify-center gap-3 my-4">
+        <div class="text-center">
+          <label class="text-[10px] text-zinc-400 uppercase font-bold block mb-1">Hours</label>
+          <input type="number" id="inputTimerHours" min="0" max="99" value="0" class="w-20 p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-center text-xl font-mono text-white focus:border-blue-500 outline-none">
+        </div>
+        <span class="text-2xl font-bold text-zinc-600 mt-4">:</span>
+        <div class="text-center">
+          <label class="text-[10px] text-zinc-400 uppercase font-bold block mb-1">Minutes</label>
+          <input type="number" id="inputTimerMins" min="0" max="59" value="5" class="w-20 p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-center text-xl font-mono text-white focus:border-blue-500 outline-none">
+        </div>
+        <span class="text-2xl font-bold text-zinc-600 mt-4">:</span>
+        <div class="text-center">
+          <label class="text-[10px] text-zinc-400 uppercase font-bold block mb-1">Seconds</label>
+          <input type="number" id="inputTimerSecs" min="0" max="59" value="0" class="w-20 p-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-center text-xl font-mono text-white focus:border-blue-500 outline-none">
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-2">
+        <button onclick="closeSetTimerModal()" class="px-4 py-2 bg-zinc-800 text-zinc-300 text-xs font-semibold rounded-xl" data-i18n="cancel">Cancel</button>
+        <button onclick="applyCustomTimer()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded-xl" data-i18n="startTimer">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="alarmModal" class="fixed inset-0 bg-black/80 backdrop-blur-lg z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-zinc-900 border-2 border-red-500/80 rounded-2xl w-full max-w-sm p-6 shadow-2xl shadow-red-500/30 text-center relative">
+      <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-red-500/20 text-red-400 border border-red-500/40 flex items-center justify-center text-2xl animate-pulse">
+        <i class="fa-solid fa-bell"></i>
+      </div>
+      <h2 class="text-2xl font-bold text-white mb-1" data-i18n="timeUp">Time's Up!</h2>
+      <p class="text-xs text-zinc-400 mb-6" data-i18n="timerFinished">Your countdown timer has ended.</p>
+
+      <button onclick="dismissAlarm()" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-red-600/40 active:scale-95 flex items-center justify-center gap-2">
+        <i class="fa-solid fa-bell-slash"></i>
+        <span data-i18n="stopAlarm">Stop Alarm</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: 'clock',
+      lang: 'en',
+      format24: true,
+      showSeconds: true,
+      flipSoundEnabled: true,
+      alarmSoundEnabled: true,
+      soundVolume: 0.5,
+      zenMode: false,
+      theme: 'slate',
+      timer: { totalSeconds: 300, remainingSeconds: 300, isRunning: false, interval: null },
+      stopwatch: { elapsedSeconds: 0, isRunning: false, interval: null, laps: [] }
+    };
+
+    const translations = {
+      'en': {
+        clock: "Clock", timer: "Timer", stopwatch: "Stopwatch", seconds: "Seconds",
+        flipSoundOn: "Flip Sound", flipSoundOff: "Flip Muted", flipSound: "Mechanical Flip Sound",
+        alarmSound: "Timer Alarm Bell", enabled: "ON", disabled: "OFF", zenMode: "Zen",
+        start: "Start", pause: "Pause", reset: "Reset", lap: "Lap", setTime: "Set Time",
+        laps: "Laps Recorded", settingsTitle: "Settings & Themes", selectTheme: "Dark Theme Preset",
+        soundVolume: "Audio Volume", close: "Done", setTimerTitle: "Set Countdown Time",
+        cancel: "Cancel", startTimer: "Apply", timeUp: "Time's Up!", stopAlarm: "Stop Alarm",
+        timerFinished: "Your countdown timer has ended.",
+        days: ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"],
+        months: ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
+      },
+      'zh-TW': {
+        clock: "時鐘", timer: "倒數計時", stopwatch: "碼錶", seconds: "秒數",
+        flipSoundOn: "翻頁音效", flipSoundOff: "翻頁靜音", flipSound: "機械翻頁音效",
+        alarmSound: "倒數鬧鈴音效", enabled: "開啟", disabled: "關閉", zenMode: "專注模式",
+        start: "開始", pause: "暫停", reset: "重設", lap: "計圈", setTime: "設定時間",
+        laps: "計圈紀錄", settingsTitle: "設定與主題", selectTheme: "深色主題樣式",
+        soundVolume: "主音量大小", close: "完成", setTimerTitle: "設定倒數計時",
+        cancel: "取消", startTimer: "套用", timeUp: "時間到！", stopAlarm: "停止鬧鈴",
+        timerFinished: "您的倒數計時已結束。",
+        days: ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"],
+        months: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+      }
+    };
+
+    let audioCtx = null;
+    let alarmInterval = null;
+
+    function playFlipSound() {
+      if (!state.flipSoundEnabled || state.soundVolume <= 0) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.04);
+        gain.gain.setValueAtTime(state.soundVolume * 0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.04);
+      } catch (e) {}
+    }
+
+    function playAlarmSound() {
+      if (!state.alarmSoundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const tones = [
+          { freq: 523.25, time: 0.0, duration: 0.20 },
+          { freq: 659.25, time: 0.12, duration: 0.20 },
+          { freq: 783.99, time: 0.24, duration: 0.20 },
+          { freq: 1046.50, time: 0.36, duration: 0.50 }
+        ];
+
+        tones.forEach(t => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(t.freq, now + t.time);
+          const vol = Math.max(0.15, state.soundVolume * 0.6);
+          gain.gain.setValueAtTime(vol, now + t.time);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + t.time + t.duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + t.time);
+          osc.stop(now + t.time + t.duration);
+        });
+      } catch (e) {}
+    }
+
+    function triggerTimerAlarm() {
+      playAlarmSound();
+      if (alarmInterval) clearInterval(alarmInterval);
+      alarmInterval = setInterval(playAlarmSound, 1800);
+      document.getElementById('alarmModal').classList.remove('hidden');
+    }
+
+    function dismissAlarm() {
+      if (alarmInterval) {
+        clearInterval(alarmInterval);
+        alarmInterval = null;
+      }
+      document.getElementById('alarmModal').classList.add('hidden');
+    }
+
+    function updateDigitUnit(unitId, newValue) {
+      const unit = document.getElementById(unitId);
+      if (!unit) return;
+
+      const topSpan = unit.querySelector('.card-top span');
+      const bottomSpan = unit.querySelector('.card-bottom span');
+      const currentValue = topSpan.textContent;
+      if (currentValue === newValue) return;
+
+      playFlipSound();
+      bottomSpan.textContent = newValue;
+
+      const leaf = document.createElement('div');
+      leaf.className = 'flap-leaf animate-flip-up';
+      leaf.innerHTML = `
+        <div class="flap-leaf-front"><span>${currentValue}</span></div>
+        <div class="flap-leaf-back"><span>${newValue}</span></div>
+      `;
+      unit.appendChild(leaf);
+
+      setTimeout(() => {
+        topSpan.textContent = newValue;
+        if (leaf.parentNode) unit.removeChild(leaf);
+      }, 400);
+    }
+
+    function updateClock() {
+      const now = new Date();
+
+      if (state.mode === 'clock') {
+        let hours = now.getHours();
+        const minutes = now.getMinutes();
+        const seconds = now.getSeconds();
+
+        const isPm = hours >= 12;
+        if (!state.format24) {
+          hours = hours % 12 || 12;
+          document.getElementById('ampmBadge').classList.remove('hidden');
+          document.getElementById('ampmBadge').textContent = isPm ? 'PM' : 'AM';
+        } else {
+          document.getElementById('ampmBadge').classList.add('hidden');
+        }
+
+        const hStr = String(hours).padStart(2, '0');
+        const mStr = String(minutes).padStart(2, '0');
+        const sStr = String(seconds).padStart(2, '0');
+
+        updateDigitUnit('unit-h1', hStr[0]);
+        updateDigitUnit('unit-h2', hStr[1]);
+        updateDigitUnit('unit-m1', mStr[0]);
+        updateDigitUnit('unit-m2', mStr[1]);
+        updateDigitUnit('unit-s1', sStr[0]);
+        updateDigitUnit('unit-s2', sStr[1]);
+
+        const langDict = translations[state.lang];
+        document.getElementById('dayOfWeek').textContent = langDict.days[now.getDay()];
+
+        if (state.lang === 'zh-TW') {
+          document.getElementById('fullDate').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+        } else {
+          document.getElementById('fullDate').textContent = `${langDict.months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+        }
+      } 
+      else if (state.mode === 'timer') {
+        const total = state.timer.remainingSeconds;
+        const hStr = String(Math.floor(total / 3600)).padStart(2, '0');
+        const mStr = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+        const sStr = String(total % 60).padStart(2, '0');
+
+        updateDigitUnit('unit-h1', hStr[0]);
+        updateDigitUnit('unit-h2', hStr[1]);
+        updateDigitUnit('unit-m1', mStr[0]);
+        updateDigitUnit('unit-m2', mStr[1]);
+        updateDigitUnit('unit-s1', sStr[0]);
+        updateDigitUnit('unit-s2', sStr[1]);
+      } 
+      else if (state.mode === 'stopwatch') {
+        const total = state.stopwatch.elapsedSeconds;
+        const hStr = String(Math.floor(total / 3600)).padStart(2, '0');
+        const mStr = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+        const sStr = String(total % 60).padStart(2, '0');
+
+        updateDigitUnit('unit-h1', hStr[0]);
+        updateDigitUnit('unit-h2', hStr[1]);
+        updateDigitUnit('unit-m1', mStr[0]);
+        updateDigitUnit('unit-m2', mStr[1]);
+        updateDigitUnit('unit-s1', sStr[0]);
+        updateDigitUnit('unit-s2', sStr[1]);
+      }
+    }
+
+    function switchMode(newMode) {
+      dismissAlarm();
+      state.mode = newMode;
+
+      ['Clock', 'Timer', 'Stopwatch'].forEach(tab => {
+        const btn = document.getElementById(`tab${tab}`);
+        btn.className = tab.toLowerCase() === newMode 
+          ? "px-2.5 py-1 text-[11px] sm:text-xs font-medium transition-all text-white bg-zinc-800 shadow-sm flex items-center gap-1 rounded-md"
+          : "px-2.5 py-1 text-[11px] sm:text-xs font-medium transition-all text-zinc-400 hover:text-zinc-200 flex items-center gap-1 rounded-md";
+      });
+
+      document.getElementById('dateDisplayContainer').classList.toggle('hidden', newMode !== 'clock');
+      document.getElementById('actionControls').classList.toggle('hidden', newMode === 'clock');
+      document.getElementById('timerPresets').classList.toggle('hidden', newMode !== 'timer');
+      document.getElementById('stopwatchLaps').classList.toggle('hidden', newMode !== 'stopwatch');
+
+      updateActionButtons();
+      updateClock();
+    }
+
+    function updateActionButtons() {
+      const isRunning = state.mode === 'timer' ? state.timer.isRunning : state.stopwatch.isRunning;
+      const dict = translations[state.lang];
+
+      document.getElementById('primaryText').textContent = isRunning ? dict.pause : dict.start;
+      document.getElementById('primaryIcon').className = isRunning ? "fa-solid fa-pause" : "fa-solid fa-play";
+
+      if (state.mode === 'stopwatch') {
+        document.getElementById('secondaryText').textContent = isRunning ? dict.lap : dict.reset;
+        document.getElementById('secondaryIcon').className = isRunning ? "fa-solid fa-flag" : "fa-solid fa-rotate-left";
+      } else {
+        document.getElementById('secondaryText').textContent = dict.reset;
+        document.getElementById('secondaryIcon').className = "fa-solid fa-rotate-left";
+      }
+    }
+
+    function handlePrimaryAction() {
+      if (state.mode === 'timer') {
+        if (state.timer.isRunning) {
+          clearInterval(state.timer.interval);
+          state.timer.isRunning = false;
+        } else {
+          dismissAlarm();
+          if (state.timer.remainingSeconds <= 0) state.timer.remainingSeconds = state.timer.totalSeconds;
+          state.timer.isRunning = true;
+          state.timer.interval = setInterval(() => {
+            if (state.timer.remainingSeconds > 0) {
+              state.timer.remainingSeconds--;
+              updateClock();
+              if (state.timer.remainingSeconds === 0) {
+                clearInterval(state.timer.interval);
+                state.timer.isRunning = false;
+                updateActionButtons();
+                triggerTimerAlarm();
+              }
+            }
+          }, 1000);
+        }
+      } else if (state.mode === 'stopwatch') {
+        if (state.stopwatch.isRunning) {
+          clearInterval(state.stopwatch.interval);
+          state.stopwatch.isRunning = false;
+        } else {
+          state.stopwatch.isRunning = true;
+          state.stopwatch.interval = setInterval(() => {
+            state.stopwatch.elapsedSeconds++;
+            updateClock();
+          }, 1000);
+        }
+      }
+      updateActionButtons();
+    }
+
+    function handleSecondaryAction() {
+      dismissAlarm();
+      if (state.mode === 'timer') {
+        clearInterval(state.timer.interval);
+        state.timer.isRunning = false;
+        state.timer.remainingSeconds = state.timer.totalSeconds;
+        updateClock();
+        updateActionButtons();
+      } else if (state.mode === 'stopwatch') {
+        if (state.stopwatch.isRunning) {
+          const total = state.stopwatch.elapsedSeconds;
+          const timeFormatted = `${String(Math.floor(total/3600)).padStart(2,'0')}:${String(Math.floor((total%3600)/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;
+          state.stopwatch.laps.unshift(timeFormatted);
+          renderLaps();
+        } else {
+          clearInterval(state.stopwatch.interval);
+          state.stopwatch.isRunning = false;
+          state.stopwatch.elapsedSeconds = 0;
+          state.stopwatch.laps = [];
+          renderLaps();
+          updateClock();
+          updateActionButtons();
+        }
+      }
+    }
+
+    function addTimerMinutes(mins) {
+      state.timer.remainingSeconds += mins * 60;
+      state.timer.totalSeconds = state.timer.remainingSeconds;
+      updateClock();
+    }
+
+    function renderLaps() {
+      document.getElementById('lapsContainer').innerHTML = state.stopwatch.laps.map((lap, idx) => `
+        <div class="flex justify-between py-1 border-b border-zinc-800 text-zinc-300">
+          <span class="text-zinc-500 font-sans">Lap ${state.stopwatch.laps.length - idx}</span>
+          <span>${lap}</span>
+        </div>
+      `).join('');
+    }
+
+    function clearLaps() {
+      state.stopwatch.laps = [];
+      renderLaps();
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'en' ? 'zh-TW' : 'en';
+      document.getElementById('langLabel').textContent = state.lang === 'en' ? '繁體中文' : 'English';
+      applyTranslations();
+      updateClock();
+      updateActionButtons();
+    }
+
+    function applyTranslations() {
+      const dict = translations[state.lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+    }
+
+    function toggleFormat() {
+      state.format24 = !state.format24;
+      document.getElementById('formatLabel').textContent = state.format24 ? '24H' : '12H';
+      updateClock();
+    }
+
+    function toggleSeconds() {
+      state.showSeconds = !state.showSeconds;
+      document.getElementById('secondsGroup').classList.toggle('hidden', !state.showSeconds);
+      document.getElementById('secondsColon').classList.toggle('hidden', !state.showSeconds);
+    }
+
+    function toggleFlipSound() {
+      state.flipSoundEnabled = !state.flipSoundEnabled;
+      updateSoundUI();
+    }
+
+    function toggleAlarmSound() {
+      state.alarmSoundEnabled = !state.alarmSoundEnabled;
+      updateSoundUI();
+    }
+
+    function updateSoundUI() {
+      const dict = translations[state.lang];
+      document.getElementById('soundLabel').textContent = state.flipSoundEnabled ? dict.flipSoundOn : dict.flipSoundOff;
+      document.getElementById('soundIcon').className = state.flipSoundEnabled ? "fa-solid fa-volume-high text-amber-400" : "fa-solid fa-volume-xmark text-zinc-500";
+    }
+
+    function toggleZenMode() {
+      state.zenMode = !state.zenMode;
+      document.getElementById('appBody').classList.toggle('zen-mode', state.zenMode);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.zenMode) toggleZenMode();
+    });
+
+    function toggleFullscreen() {
+      const icon = document.getElementById('fullscreenIcon');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        icon.className = "fa-solid fa-compress";
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+          icon.className = "fa-solid fa-maximize";
+        }
+      }
+    }
+
+    function setTheme(themeName) {
+      state.theme = themeName;
+      document.getElementById('appBody').className = `theme-${themeName} min-h-screen flex flex-col justify-between items-center p-2 sm:p-4 md:p-6 transition-colors duration-500 selection:bg-blue-600 selection:text-white`;
+      if (state.zenMode) document.getElementById('appBody').classList.add('zen-mode');
+    }
+
+    function updateVolume(val) {
+      state.soundVolume = val / 100;
+      document.getElementById('volumeVal').textContent = `${val}%`;
+    }
+
+    function toggleSettingsModal() {
+      document.getElementById('settingsModal').classList.toggle('hidden');
+    }
+
+    function openSetTimerModal() {
+      document.getElementById('timerModal').classList.remove('hidden');
+    }
+
+    function closeSetTimerModal() {
+      document.getElementById('timerModal').classList.add('hidden');
+    }
+
+    function applyCustomTimer() {
+      const hrs = parseInt(document.getElementById('inputTimerHours').value) || 0;
+      const mins = parseInt(document.getElementById('inputTimerMins').value) || 0;
+      const secs = parseInt(document.getElementById('inputTimerSecs').value) || 0;
+      const total = (hrs * 3600) + (mins * 60) + secs;
+      if (total > 0) {
+        state.timer.totalSeconds = total;
+        state.timer.remainingSeconds = total;
+        clearInterval(state.timer.interval);
+        state.timer.isRunning = false;
+        updateClock();
+        updateActionButtons();
+      }
+      closeSetTimerModal();
+    }
+
+    window.onload = function() {
+      applyTranslations();
+      updateSoundUI();
+      updateClock();
+      setInterval(updateClock, 1000);
+    };
+  </script>
+</body>
+</html>
